@@ -12,6 +12,7 @@ import { BottomSheet } from '../components/hud/BottomSheet';
 import { BottomBar } from '../components/hud/BottomBar';
 import { AboutPopup } from '../components/hud/AboutPopup';
 import { CafeMenu } from '../components/hud/CafeMenu';
+import { Leaderboard } from '../components/hud/Leaderboard';
 import { CameraPreview } from '../components/hud/CameraPreview';
 import { VanillaCafeMarkers } from '../components/map/VanillaCafeMarkers';
 import { useHandTracking } from '../hooks/useHandTracking';
@@ -41,6 +42,8 @@ export default function MapPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuFocusedIndex, setMenuFocusedIndex] = useState(0);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [leaderboardFocusedIndex, setLeaderboardFocusedIndex] = useState(0);
   const [spatialEnabled, setSpatialEnabled] = useState(false);
   const [creditIndex, setCreditIndex] = useState(0);
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -184,6 +187,12 @@ export default function MapPage() {
     }
   }, [menuOpen]);
 
+  useEffect(() => {
+    if (leaderboardOpen) {
+      setLeaderboardFocusedIndex(0);
+    }
+  }, [leaderboardOpen]);
+
   const closeSheet = useCallback(() => {
     setSheetClosing(true);
     setTimeout(() => {
@@ -210,6 +219,9 @@ export default function MapPage() {
         if (aboutOpen) {
           setAboutOpen(false);
           e.preventDefault();
+        } else if (leaderboardOpen) {
+          setLeaderboardOpen(false);
+          e.preventDefault();
         } else if (menuOpen) {
           setMenuOpen(false);
           e.preventDefault();
@@ -224,10 +236,33 @@ export default function MapPage() {
         e.preventDefault();
         return;
       }
+      if (e.key.toLowerCase() === 'l') {
+        setLeaderboardOpen((open) => !open);
+        e.preventDefault();
+        return;
+      }
       if (e.key.toLowerCase() === 'a') {
         setAboutOpen((open) => !open);
         e.preventDefault();
         return;
+      }
+      if (leaderboardOpen) {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          setLeaderboardFocusedIndex((i) =>
+            e.key === 'ArrowDown' ? Math.min(i + 1, CAFES.length - 1) : Math.max(i - 1, 0)
+          );
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const cafe = CAFES[leaderboardFocusedIndex];
+          if (cafe) {
+            handleSelectCafe(cafe);
+            setLeaderboardOpen(false);
+          }
+          return;
+        }
       }
       if (e.key.toLowerCase() === 's') {
         handleToggleSpatial();
@@ -265,7 +300,7 @@ export default function MapPage() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [aboutOpen, menuOpen, selectedCafe, closeSheet, handleToggleSpatial]);
+  }, [aboutOpen, menuOpen, leaderboardOpen, leaderboardFocusedIndex, selectedCafe, closeSheet, handleToggleSpatial]);
 
   // Rotate credit every 5 seconds (one at a time)
   useEffect(() => {
@@ -315,6 +350,15 @@ export default function MapPage() {
           focusedIndex={Math.min(menuFocusedIndex, CAFES.length - 1)}
           onSelect={handleSelectCafe}
           onClose={closeMenu}
+        />
+      )}
+      {leaderboardOpen && (
+        <Leaderboard
+          cafes={CAFES}
+          focusedIndex={Math.min(leaderboardFocusedIndex, CAFES.length - 1)}
+          selectedId={selectedCafe?.id ?? null}
+          onSelect={handleSelectCafe}
+          onClose={() => setLeaderboardOpen(false)}
         />
       )}
     </div>

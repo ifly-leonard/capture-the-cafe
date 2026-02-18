@@ -5,7 +5,18 @@
  */
 
 import { useEffect, useState, type FC } from 'react';
+import { sileo } from 'sileo';
 import type { Cafe } from '../../data/cafes';
+import { UserAvatar } from './UserAvatar';
+
+const GALLERY_TOAST = {
+  title: 'Open Gallery',
+  description: 'Browse photos of this café. We’re brewing this one up — coming soon! ☕',
+};
+const AR_TOAST = {
+  title: 'View in AR',
+  description: 'See this café in augmented reality. Almost there, stay tuned! ✨',
+};
 
 interface BottomSheetProps {
   cafe: Cafe | null;
@@ -26,11 +37,11 @@ export const BottomSheet: FC<BottomSheetProps> = ({ cafe, isClosing, onClose }) 
   if (!cafe) return null;
 
   const handleOpenGallery = () => {
-    // No-op for Phase 0
+    sileo.error(GALLERY_TOAST);
   };
 
   const handleViewInAR = () => {
-    // No-op for Phase 0
+    sileo.error(AR_TOAST);
   };
 
   const animClass = isClosing

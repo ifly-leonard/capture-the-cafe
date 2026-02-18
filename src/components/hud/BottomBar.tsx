@@ -39,6 +39,10 @@ export const BottomBar: FC<BottomBarProps> = () => {
           <span className="bottom-bar-keys">M</span>
         </div>
         <div className="bottom-bar-control">
+          <span className="bottom-bar-control-label">Leaderboard</span>
+          <span className="bottom-bar-keys">L</span>
+        </div>
+        <div className="bottom-bar-control">
           <span className="bottom-bar-control-label">About</span>
           <span className="bottom-bar-keys">A</span>
         </div>

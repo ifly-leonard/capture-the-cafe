@@ -16,11 +16,13 @@ import {
 
 const TARGET_FPS = 20;
 const PAN_MULTIPLIER = 120;
-const ZOOM_MULTIPLIER = 12;
-const ZOOM_DEAD_ZONE = 0.003;
-const TWO_HAND_ZOOM_MULTIPLIER = 8;
-const TWO_HAND_ZOOM_DEAD_ZONE = 0.002;
-const TWIST_MENU_COOLDOWN_MS = 800;
+const ZOOM_MULTIPLIER = 5;
+const ZOOM_DEAD_ZONE = 0.005;
+const TWO_HAND_ZOOM_MULTIPLIER = 3;
+const TWO_HAND_ZOOM_DEAD_ZONE = 0.004;
+const PINCH_TWIST_SEQUENCE_COOLDOWN_MS = 1200;
+const PINCH_TWIST_SEQUENCE_TIMEOUT_MS = 1800;
+const MENU_SEQUENCE: ('pinch' | 'twist')[] = ['pinch', 'twist', 'pinch', 'twist'];
 
 export interface HandTrackingState {
   isActive: boolean;
@@ -63,7 +65,10 @@ export function useHandTracking({
   const prevCentroidRef = useRef<{ x: number; y: number } | null>(null);
   const prevPinchDistRef = useRef<number | null>(null);
   const prevTwoHandDistRef = useRef<number | null>(null);
-  const twistCooldownUntilRef = useRef<number>(0);
+  const pinchTwistSequenceRef = useRef<('pinch' | 'twist')[]>([]);
+  const lastGestureRef = useRef<'pinch' | 'twist' | null>(null);
+  const lastTransitionTimeRef = useRef<number>(0);
+  const menuSequenceCooldownUntilRef = useRef<number>(0);
   const onPanDeltaRef = useRef(onPanDelta);
   const onZoomDeltaRef = useRef(onZoomDelta);
   const onMenuToggleRef = useRef(onMenuToggle);
@@ -114,6 +119,8 @@ export function useHandTracking({
       if (handsDetected >= 2 && landmarks[0] && landmarks[1]) {
         twoHandDistance = getTwoHandIndexDistance(landmarks[0], landmarks[1]);
         gesture = 'two_hand_zoom';
+        lastGestureRef.current = null;
+        pinchTwistSequenceRef.current = [];
         prevCentroidRef.current = null;
         prevPinchDistRef.current = null;
         if (prevTwoHandDistRef.current !== null) {
@@ -134,13 +141,40 @@ export function useHandTracking({
           gesture = 'twist';
           prevCentroidRef.current = null;
           prevPinchDistRef.current = null;
-          if (now >= twistCooldownUntilRef.current) {
-            twistCooldownUntilRef.current = now + TWIST_MENU_COOLDOWN_MS;
-            onMenuToggleRef.current?.();
+          // Menu toggle: pinch → twist → pinch → twist (twice alternating)
+          if (now >= menuSequenceCooldownUntilRef.current) {
+            if (now - lastTransitionTimeRef.current > PINCH_TWIST_SEQUENCE_TIMEOUT_MS) {
+              pinchTwistSequenceRef.current = [];
+              lastGestureRef.current = null;
+            }
+            if (lastGestureRef.current !== 'twist') {
+              pinchTwistSequenceRef.current = [...pinchTwistSequenceRef.current, 'twist'].slice(-MENU_SEQUENCE.length);
+              lastGestureRef.current = 'twist';
+              lastTransitionTimeRef.current = now;
+            }
+            if (pinchTwistSequenceRef.current.length === MENU_SEQUENCE.length &&
+                pinchTwistSequenceRef.current.every((g, i) => g === MENU_SEQUENCE[i])) {
+              menuSequenceCooldownUntilRef.current = now + PINCH_TWIST_SEQUENCE_COOLDOWN_MS;
+              pinchTwistSequenceRef.current = [];
+              lastGestureRef.current = null;
+              onMenuToggleRef.current?.();
+            }
           }
         } else if (isPinch(hand)) {
           gesture = 'pinch';
           prevCentroidRef.current = null;
+          // Menu sequence: pinch → twist → pinch → twist
+          if (now >= menuSequenceCooldownUntilRef.current) {
+            if (now - lastTransitionTimeRef.current > PINCH_TWIST_SEQUENCE_TIMEOUT_MS) {
+              pinchTwistSequenceRef.current = [];
+              lastGestureRef.current = null;
+            }
+            if (lastGestureRef.current !== 'pinch') {
+              pinchTwistSequenceRef.current = [...pinchTwistSequenceRef.current, 'pinch'].slice(-MENU_SEQUENCE.length);
+              lastGestureRef.current = 'pinch';
+              lastTransitionTimeRef.current = now;
+            }
+          }
           if (prevPinchDistRef.current !== null) {
             const raw = pinchDistance - prevPinchDistRef.current;
             if (Math.abs(raw) > ZOOM_DEAD_ZONE) {
@@ -151,6 +185,8 @@ export function useHandTracking({
           prevPinchDistRef.current = pinchDistance;
         } else if (isOpenPalm(hand)) {
           gesture = 'open_palm';
+          lastGestureRef.current = null;
+          pinchTwistSequenceRef.current = [];
           prevPinchDistRef.current = null;
           const centroid = getPalmCentroid(hand);
           if (prevCentroidRef.current) {
@@ -163,10 +199,14 @@ export function useHandTracking({
           }
           prevCentroidRef.current = centroid;
         } else {
+          lastGestureRef.current = null;
+          pinchTwistSequenceRef.current = [];
           prevCentroidRef.current = null;
           prevPinchDistRef.current = null;
         }
       } else {
+        lastGestureRef.current = null;
+        pinchTwistSequenceRef.current = [];
         prevCentroidRef.current = null;
         prevPinchDistRef.current = null;
         prevTwoHandDistRef.current = null;
